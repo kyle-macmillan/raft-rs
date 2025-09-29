@@ -1,0 +1,21 @@
+syntax = "proto3";
+package raft;
+
+service KeyVal {
+  rpc Get (GetRequest) returns (ServerResponse);
+  rpc Put (PutRequest) returns (ServerResponse);
+  rpc Delete (GetRequest) returns (ServerResponse);
+}
+
+message GetRequest {
+  string key = 1;
+}
+
+message ServerResponse {
+  int32 val = 1;
+}
+
+message PutRequest {
+  string key = 1;
+  int32 val = 2;
+}
