@@ -1,3 +1,6 @@
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
 use tonic::{transport::Server, Request, Response, Status};
 
 use raft::key_val_server::{KeyVal, KeyValServer};
@@ -8,22 +11,32 @@ pub mod raft {
 }
 
 #[derive(Debug, Default)]
-pub struct MyServer {}
+pub struct MyServer {
+    kv: Arc<Mutex<BTreeMap<String, i32>>>,
+}
 
 #[tonic::async_trait]
 impl KeyVal for MyServer {
     async fn get(&self, request: Request<GetRequest>) -> Result<Response<ServerResponse>, Status> {
-        println!("Got get request: {:?}", request);
-
-        let resp = ServerResponse { val: 42 };
-
+        let key = request.into_inner().key;
+        let kv = self.kv.clone();
+        let mut resp = ServerResponse { val: 0 };
+        if let Some(val) = kv.lock().unwrap().get(&key) {
+            resp.val = *val;
+        }
         Ok(Response::new(resp))
     }
 
     async fn put(&self, request: Request<PutRequest>) -> Result<Response<ServerResponse>, Status> {
-        println!("Got get request: {:?}", request);
+        let req = request.into_inner();
+        let key = req.key;
+        let val = req.val;
+        let mut resp = ServerResponse { val: 0 };
 
-        let resp = ServerResponse { val: 42 };
+        let kv = self.kv.clone();
+        if let Some(val) = kv.lock().unwrap().insert(key, val) {
+            resp.val = val;
+        }
 
         Ok(Response::new(resp))
     }
@@ -33,9 +46,13 @@ impl KeyVal for MyServer {
         request: Request<GetRequest>,
     ) -> Result<Response<ServerResponse>, Status> {
         println!("Got get request: {:?}", request);
+        let key = request.into_inner().key;
+        let kv = self.kv.clone();
+        let mut resp = ServerResponse { val: 0 };
 
-        let resp = ServerResponse { val: 42 };
-
+        if let Some(val) = kv.lock().unwrap().remove(&key) {
+            resp.val = val;
+        }
         Ok(Response::new(resp))
     }
 }
